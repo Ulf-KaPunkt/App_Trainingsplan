@@ -16,6 +16,7 @@ function render(){const ready=!!plan;$('empty').hidden=ready;$('loaded').hidden=
  $('dayLabel').textContent=(selected===today()?'Heute · ':'')+fmt(selected,{weekday:'long'});
  $('dateHeading').textContent=fmt(selected,{day:'numeric',month:'long',year:'numeric'});$('dateSelect').value=selected;
  const entries=plan.entries.filter(x=>x.date===selected);
+ renderChecks();renderPhotoCount();
  const note=plan.dayNotes?.[selected]||'';$('dayNotePreview').hidden=!note;$('dayNotePreview').textContent=note;$('notesBtn').textContent=note?'✎ Notizen bearbeiten':'✎ Notizen';
  $('dayEntries').innerHTML=entries.length?entries.map(entryHTML).join(''):'<p class="emptydate">Für dieses Datum ist keine Einheit geplant.</p>';
  const s=C.stats(plan.entries,today()),pct=s.total?Math.round(s.done/s.total*100):0;
@@ -25,7 +26,57 @@ function render(){const ready=!!plan;$('empty').hidden=ready;$('loaded').hidden=
  $('review').innerHTML=review?'<button class="reviewlink" data-date="'+review.date+'">● <span><strong>STRONG / Überprüfung · '+fmt(review.date,{day:'2-digit',month:'2-digit',year:'numeric'})+'</strong><br>'+esc(review.planNote||review.title)+'</span></button>':'';
  renderSchedule();
 }
-function row(x){return `<button class="row ${x.type} ${selected===x.date?'selected':''}" data-date="${x.date}"><div><div class="day">${C.date(x.date).getDate()}</div><small>${fmt(x.date,{weekday:'short'})} · ${fmt(x.date,{month:'short'})}</small></div><div><strong>${esc(x.title)}</strong><small>${esc(x.phase)}${x.review?' · Überprüfung':''}</small></div><span class="status ${x.status}" aria-label="${statusText[x.status]}">${x.status==='done'?'✓':x.status==='skipped'?'–':'○'}</span></button>`}
+function renderChecks(){
+ const tasks=C.checksForDate(plan,selected).filter(x=>x.scheduled);
+ $('dailyChecks').hidden=!tasks.length;
+ $('dailyChecks').innerHTML=tasks.length?'<h3>Kontrollen für diesen Tag</h3>'+tasks.map(x=>'<button class="check-task '+(x.done?'done':'')+'" data-check="'+x.kind+'" aria-pressed="'+x.done+'"><span class="check-circle">'+(x.done?'✓':'')+'</span><span>'+esc(x.label)+(x.done?' · erledigt':'')+'</span></button>').join(''):'';
+ const upcoming=C.scheduledChecks(plan).filter(x=>!x.done);
+ const next=upcoming[0];
+ if(next){
+  const relevant=upcoming.filter(x=>x.date===next.date),due=next.date<=today();
+  $('checkNotice').hidden=false;
+  $('checkNotice').innerHTML='<button data-date="'+next.date+'" class="check-notice '+(next.date<today()?'late':'')+'"><strong>'+(next.date===today()?'Heute fällig':next.date<today()?'Kontrolle noch offen':'Nächste Kontrolle')+' · '+fmt(next.date,{day:'2-digit',month:'2-digit',year:'numeric'})+'</strong>'+relevant.map(x=>esc(x.label)).join(' · ')+'</button>';
+ }else{$('checkNotice').hidden=true;$('checkNotice').innerHTML=''}
+}
+let checksDate=null;
+$('checksBtn').onclick=()=>{checksDate=selected;$('checksDate').textContent=fmt(checksDate,{dateStyle:'full'});const check=C.checksForDate(plan,checksDate);$('checkPhoto').checked=check.find(x=>x.kind==='photo').scheduled;$('checkMeasure').checked=check.find(x=>x.kind==='measure').scheduled;$('checkReview').checked=check.find(x=>x.kind==='review').scheduled;$('checksDialog').showModal()};
+$('cancelChecks').onclick=()=>$('checksDialog').close();
+$('checksForm').onsubmit=e=>{e.preventDefault();const current=C.checksForDate(plan,checksDate),checks={...plan.checks},day={};
+ for(const [kind,id] of [['photo','checkPhoto'],['measure','checkMeasure'],['review','checkReview']])day[kind]={scheduled:$(id).checked,done:current.find(x=>x.kind===kind).done};
+ checks[checksDate]=day;if(persist({...plan,checks})){$('checksDialog').close();render();toast('Kontrollen gespeichert')}
+};
+function toggleCheck(kind){const item=C.checksForDate(plan,selected).find(x=>x.kind===kind);if(!item||!item.scheduled)return;const checks={...plan.checks,[selected]:{...plan.checks?.[selected],[kind]:{scheduled:true,done:!item.done}}};if(persist({...plan,checks})){render();toast(item.done?'Kontrolle wieder offen':'Kontrolle erledigt')}}
+function renderPhotoCount(){const date=selected;$('photosBtn').textContent='▣ Fotos';TrainingPhotoStore.list(date).then(xs=>{if(date===selected)$('photosBtn').textContent='▣ Fotos'+(xs.length?' ('+xs.length+')':'')}).catch(()=>{})}
+let photoDate=null, galleryUrls=[];
+function revokeGallery(){for(const url of galleryUrls)URL.revokeObjectURL(url);galleryUrls=[]}
+function showPhotoMessage(message){$('photoMessage').textContent=message}
+async function renderGallery(){
+ const date=photoDate;revokeGallery();const gallery=$('photoGallery');gallery.replaceChildren();
+ try{const photos=await TrainingPhotoStore.list(date);if(photoDate!==date||!$('photosDialog').open)return;
+  if(!photos.length){showPhotoMessage('Noch keine Fotos für diesen Tag.');return}
+  showPhotoMessage(photos.length+' Foto'+(photos.length===1?'':'s')+' gespeichert');
+  for(const record of photos){
+   const url=URL.createObjectURL(record.blob);galleryUrls.push(url);
+   const item=document.createElement('article');item.className='photo-card';
+   const image=document.createElement('img');image.src=url;image.alt='Foto vom '+fmt(date,{dateStyle:'short'});image.onclick=()=>item.classList.toggle('expanded');
+   const time=document.createElement('p');time.className='photo-time';time.textContent='Hinzugefügt: '+new Date(record.created).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+   const buttons=document.createElement('div');buttons.className='photo-buttons';const download=document.createElement('a');download.href=url;download.download='Training_'+date+'_'+record.created+'.jpg';download.textContent='Sichern';
+   const del=document.createElement('button');del.type='button';del.className='danger';del.textContent='Löschen';del.onclick=async()=>{if(!confirm('Dieses Foto dauerhaft von diesem Gerät löschen?'))return;try{await TrainingPhotoStore.remove(record.id);await renderGallery();renderPhotoCount();toast('Foto gelöscht')}catch(error){showPhotoMessage(error.message)}};
+   buttons.append(download,del);item.append(image,time,buttons);gallery.append(item);
+  }
+ }catch(error){showPhotoMessage('Fotos konnten nicht geladen werden: '+error.message)}
+}
+$('photosBtn').onclick=()=>{photoDate=selected;$('photosDate').textContent=fmt(photoDate,{dateStyle:'full'});$('photosDialog').showModal();renderGallery()};
+$('closePhotos').onclick=()=>$('photosDialog').close();$('photosDialog').addEventListener('close',()=>{revokeGallery();renderPhotoCount()});
+$('takePhotoBtn').onclick=()=>{$('cameraInput').value='';$('cameraInput').click()};$('pickPhotoBtn').onclick=()=>{$('photoInput').value='';$('photoInput').click()};
+async function addPhotos(files){if(!files.length)return;const date=photoDate;let saved=0;showPhotoMessage('Fotos werden gespeichert …');$('takePhotoBtn').disabled=true;$('pickPhotoBtn').disabled=true;
+ try{for(const file of files){const blob=await TrainingPhotoStore.compressed(file);const id=globalThis.crypto?.randomUUID?.()||'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2);await TrainingPhotoStore.put({id,date,created:Date.now(),blob});saved++}await renderGallery();renderPhotoCount();toast(saved+' Foto'+(saved===1?'':'s')+' gespeichert')}catch(error){await renderGallery();showPhotoMessage((saved?saved+' Foto(s) gespeichert. ':'')+error.message);renderPhotoCount()}finally{$('takePhotoBtn').disabled=false;$('pickPhotoBtn').disabled=false}}
+$('photoInput').onchange=e=>addPhotos([...e.target.files]);$('cameraInput').onchange=e=>addPhotos([...e.target.files]);
+function downloadJson(value,filename){const blob=new Blob([JSON.stringify(value)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
+$('photoBackupBtn').onclick=async()=>{try{$('photoBackupBtn').disabled=true;const snapshot=await TrainingPhotoStore.exportAlbum();if(!snapshot.photos.length){toast('Noch keine Fotos zum Sichern');return}downloadJson(snapshot,'Trainingsfotos_Sicherung_'+today()+'.json');toast(snapshot.photos.length+' Fotos gesichert')}catch(error){alert('Fotosicherung fehlgeschlagen: '+error.message)}finally{$('photoBackupBtn').disabled=false}};
+$('photoRestoreBtn').onclick=()=>{$('photoRestoreInput').value='';$('photoRestoreInput').click()};
+$('photoRestoreInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>150*1024*1024)throw Error('Die Fotosicherung ist größer als 150 MB.');const n=await TrainingPhotoStore.restoreAlbum(JSON.parse(await file.text()));renderPhotoCount();toast(n+' Fotos übernommen')}catch(error){alert('Foto-Import fehlgeschlagen: '+error.message)}};
+function row(x){return `<button class="row ${x.type} ${selected===x.date?'selected':''}" data-date="${x.date}"><div><div class="day">${C.date(x.date).getDate()}</div><small>${fmt(x.date,{weekday:'short'})} · ${fmt(x.date,{month:'short'})}</small></div><div><strong>${esc(x.title)}</strong><small>${esc(x.phase)}${C.checksForDate(plan,x.date).some(t=>t.scheduled&&!t.done)?' · Kontrolle offen':x.review?' · Überprüfung':''}</small></div><span class="status ${x.status}" aria-label="${statusText[x.status]}">${x.status==='done'?'✓':x.status==='skipped'?'–':'○'}</span></button>`}
 function renderSchedule(){
  document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-pressed',String(b.dataset.view===view))});$('filterWrap').hidden=view!=='all';$('scheduleNav').hidden=view==='all';let html='';
  if(view==='week'){let a=C.startWeek(selected),b=C.shift(a,6);$('periodTitle').textContent=fmt(a,{day:'numeric',month:'short'})+' – '+fmt(b,{day:'numeric',month:'short',year:'numeric'});for(let i=0;i<7;i++){const day=C.shift(a,i),xs=plan.entries.filter(x=>x.date===day);html+=xs.length?xs.map(row).join(''):`<button class="row ${selected===day?'selected':''}" data-date="${day}"><div><div class="day">${C.date(day).getDate()}</div><small>${fmt(day,{weekday:'short'})}</small></div><strong>Kein Eintrag</strong><span>–</span></button>`}}
@@ -35,11 +86,11 @@ function renderSchedule(){
 }
 function edit(id){editing=id;let x=plan.entries.find(e=>e.id===id)||{date:selected,phase:plan.entries.find(e=>e.date===selected)?.phase||'',title:'',type:'strength',content:'',goal:'',planNote:'',notes:'',status:'planned'};for(const k of ['date','phase','title','type','content','goal','planNote','notes','status'])$('editForm').elements[k].value=x[k];$('editHeading').textContent=id?'Einheit bearbeiten':'Einheit hinzufügen';$('deleteBtn').hidden=!id;$('editDialog').showModal()}
 function importPicker(){$('fileInput').value='';$('fileInput').click()}
-$('fileInput').addEventListener('change',async()=>{let file=$('fileInput').files[0];if(!file)return;try{if(file.size>15e6)throw Error('Datei ist zu groß.');let next=C.normalize(JSON.parse(await file.text()));if(plan){if(!confirm('Den vorhandenen Plan durch diese Datei ersetzen? Erledigungen und persönliche Notizen gleicher Einträge bleiben bei einer Planaktualisierung erhalten.'))return;if(confirm('Bisherige Erledigungen und Notizen gleicher Einträge behalten?\nOK = Plan aktualisieren.\nAbbrechen = Datei einschließlich ihrer Erledigungen und Notizen exakt übernehmen.'))next=C.merge(plan,next)}if(persist(next)){selected=today();if($('settingsDialog').open)$('settingsDialog').close();render();toast(next.entries.length+' Einträge importiert')}}catch(e){alert('Import nicht möglich: '+e.message)}});
+$('fileInput').addEventListener('change',async()=>{let file=$('fileInput').files[0];if(!file)return;try{if(file.size>15e6)throw Error('Datei ist zu groß.');let next=C.normalize(JSON.parse(await file.text()));if(plan){if(!confirm('Den vorhandenen Plan durch diese Datei ersetzen? Erledigungen und persönliche Notizen gleicher Einträge sowie Tagesnotizen und Kontrollen bleiben bei einer Planaktualisierung erhalten.'))return;if(confirm('Bisherige Erledigungen, Notizen und Kontrollen behalten?\nOK = Plan aktualisieren.\nAbbrechen = Datei einschließlich ihrer Erledigungen und Notizen exakt übernehmen.'))next=C.merge(plan,next)}if(persist(next)){selected=today();if($('settingsDialog').open)$('settingsDialog').close();render();toast(next.entries.length+' Einträge importiert')}}catch(e){alert('Import nicht möglich: '+e.message)}});
 $('firstImport').onclick=importPicker;$('importBtn').onclick=importPicker;
 $('settingsBtn').onclick=()=>$('settingsDialog').showModal();
 $('exportBtn').onclick=()=>{if(!plan)return;const blob=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Trainingsplan_Sicherung_'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Sicherung erstellt')};
-$('resetBtn').onclick=()=>{if(plan&&confirm('Den lokal gespeicherten Plan einschließlich Erledigungen und Notizen entfernen? Sichere ihn vorher, falls du ihn behalten möchtest.')){try{localStorage.removeItem(KEY);plan=null;$('settingsDialog').close();render();toast('Lokaler Plan entfernt')}catch(e){alert(e.message)}}};
+$('resetBtn').onclick=()=>{if(plan&&confirm('Den lokal gespeicherten Plan einschließlich Erledigungen, Notizen und Kontrollen entfernen? Fotos bleiben auf diesem Gerät erhalten. Sichere den Plan vorher, falls du ihn behalten möchtest.')){try{localStorage.removeItem(KEY);plan=null;$('settingsDialog').close();render();toast('Lokaler Plan entfernt')}catch(e){alert(e.message)}}};
 $('todayBtn').onclick=()=>jump(today());$('prevDay').onclick=()=>jump(C.shift(selected,-1));$('nextDay').onclick=()=>jump(C.shift(selected,1));$('dateSelect').onchange=e=>{if(C.valid(e.target.value))jump(e.target.value)};
 $('prevPeriod').onclick=()=>movePeriod(-1);$('nextPeriod').onclick=()=>movePeriod(1);
 function movePeriod(n){if(view==='week')jump(C.shift(selected,n*7));else if(view==='month'){let d=C.date(selected);jump(C.iso(new Date(d.getFullYear(),d.getMonth()+n,1,12)))}}
@@ -50,6 +101,6 @@ $('cancelNotes').onclick=()=>$('notesDialog').close();$('clearNote').onclick=()=
 $('notesForm').onsubmit=e=>{e.preventDefault();if(!noteDate)return;const dayNotes={...plan.dayNotes},value=$('dayNote').value.trim();if(value)dayNotes[noteDate]=value;else delete dayNotes[noteDate];if(persist({...plan,dayNotes})){$('notesDialog').close();render();toast('Notizen gespeichert')}};$('cancelEdit').onclick=()=>$('editDialog').close();
 $('editForm').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target)),id=editing||((globalThis.crypto?.randomUUID?.())||'entry-'+Date.now());let x={...data,id,review:data.type==='review'};let next={...plan,entries:[...plan.entries.filter(e=>e.id!==id),x]};if(persist(next)){selected=x.date;$('editDialog').close();render();toast('Einheit gespeichert')}};
 $('deleteBtn').onclick=()=>{if(editing&&confirm('Diese Einheit wirklich löschen?')){if(persist({...plan,entries:plan.entries.filter(e=>e.id!==editing)})){$('editDialog').close();render();toast('Einheit gelöscht')}}};
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||!plan)return;if(b.dataset.date){jump(b.dataset.date);if(window.innerWidth<800)$('dateHeading').scrollIntoView({behavior:'smooth',block:'center'})}else if(b.dataset.view){view=b.dataset.view;renderSchedule()}else if(b.dataset.edit){edit(b.dataset.edit)}else if(b.dataset.status){let next={...plan,entries:plan.entries.map(x=>x.id===b.dataset.id?{...x,status:b.dataset.status}:x)};if(persist(next)){render();toast(statusText[b.dataset.status])}}});
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||!plan)return;if(b.dataset.date){jump(b.dataset.date);if(window.innerWidth<800)$('dateHeading').scrollIntoView({behavior:'smooth',block:'center'})}else if(b.dataset.view){view=b.dataset.view;renderSchedule()}else if(b.dataset.check){toggleCheck(b.dataset.check)}else if(b.dataset.edit){edit(b.dataset.edit)}else if(b.dataset.status){let next={...plan,entries:plan.entries.map(x=>x.id===b.dataset.id?{...x,status:b.dataset.status}:x)};if(persist(next)){render();toast(statusText[b.dataset.status])}}});
 try{const saved=localStorage.getItem(KEY);if(saved)plan=C.normalize(JSON.parse(saved))}catch(e){alert('Der gespeicherte Plan konnte nicht gelesen werden. Bitte importiere eine Sicherung.')}
 render();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(console.warn);

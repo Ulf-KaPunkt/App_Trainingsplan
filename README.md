@@ -21,3 +21,7 @@ Bei neuen Trainingsplan-Versionen auch die private App-Plan-Datei aktualisieren.
 ## Version 2
 
 Tagesnotizen über die Schaltfläche **Notizen** speichern; sie werden in der Sicherung als dayNotes (Datum → Text) exportiert und bei Planaktualisierungen erhalten. Die Transparenz der Karten ist unter Plan verwalten einstellbar. Die vorhandenen lokal gespeicherten Trainingsdaten bleiben erhalten.
+
+## Version 3
+
+Referenzfotos können aufgenommen oder ausgewählt und zum Trainingstag in einer lokalen IndexedDB gespeichert werden (JPEG bis 1800 Pixel, ohne Standort-Metadaten). Keine Uploads. Fotos separat unter Plan verwalten sichern oder wiederherstellen. Die Planung und Abhakung von Referenzfotos, Körpermessungen und STRONG-Überprüfungen wird in der Plan-Sicherung gespeichert; fällige bzw. offene Kontrollen erscheinen in der App. Keine Push-Benachrichtigungen oder Kalendereinträge.

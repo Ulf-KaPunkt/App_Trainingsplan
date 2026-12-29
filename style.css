@@ -25,3 +25,22 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-grad
 .brand,.eyebrow,footer{text-shadow:0 1px 5px #000b}
 footer{color:#d8e6ed}
 @media(max-width:600px){body::before{background-position:center center,center center}.panel{backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px)}}
+
+/* V3: photo diary and in-app check reminders. */
+.daily-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+#checkNotice{margin:14px 0 0}.check-notice{display:block;width:100%;text-align:left;background:rgba(50,41,23,.88);border:1px solid #b98f54;border-radius:12px;color:#ffe4ae;padding:12px;font-size:14px;line-height:1.45}
+.check-notice strong{display:block;color:#ffcf77;font-size:14px}.check-notice.late{background:rgba(72,34,36,.92);color:#ffd0c9;border-color:#de8277}.check-notice.late strong{color:#ffb5a6}
+#dailyChecks{margin:15px 0;padding:13px;border:1px solid #ac8b556c;background:rgba(51,42,26,.76);border-radius:11px}
+#dailyChecks h3{font-size:14px;letter-spacing:0;margin:0 0 7px;color:#ffdb9d}
+.check-task{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:6px 3px;min-height:42px;font-size:14px}
+.check-task .check-circle{border:1px solid #e3c28d;border-radius:6px;width:23px;height:23px;display:grid;place-items:center;flex:none;color:var(--green)}.check-task.done{color:#c1deac}.check-task.done .check-circle{border-color:var(--green)}
+.check-option{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--stroke);font-weight:600}.check-option input{min-height:0;width:22px;height:22px;accent-color:var(--green)}
+.photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.photo-actions button{padding:10px 7px;font-size:14px}
+.photo-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.photo-card{border:1px solid var(--stroke);border-radius:12px;overflow:hidden;background:#101b22;padding:7px;min-width:0}
+.photo-card img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#0d1419;border-radius:8px;cursor:zoom-in}
+.photo-card.expanded{grid-column:1/-1}.photo-card.expanded img{aspect-ratio:auto;max-height:65vh;cursor:zoom-out;object-fit:contain}
+.photo-card .photo-buttons{display:flex;gap:4px;margin-top:6px}.photo-card button{min-height:39px;font-size:12px;flex:1;padding:5px}
+.photo-card a{font-size:12px;display:grid;place-items:center;flex:1;border:1px solid var(--stroke);background:#243741;border-radius:9px;color:var(--text);text-decoration:none;padding:5px}
+.photo-card .photo-time{font-size:11px;color:var(--muted);margin:7px 3px}
+#photoMessage{margin:12px 0 0}
