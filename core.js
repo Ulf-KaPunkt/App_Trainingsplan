@@ -16,10 +16,12 @@ function normalize(raw){
   ids.add(x.id);const type=x.review||x.type==='review'?'review':types.includes(x.type)?x.type:'strength';
   return {id:x.id,date:x.date,phase:str(x.phase,160),title:str(x.title,200),content:str(x.content),goal:str(x.goal,300),planNote:str(x.planNote),notes:str(x.notes),type,status:statuses.includes(x.status)?x.status:'planned',review:type==='review'};
  }).sort(order);
+ const dayNotes={};
+ if(raw.dayNotes&&typeof raw.dayNotes==='object'&&!Array.isArray(raw.dayNotes)){for(const [d,n] of Object.entries(raw.dayNotes)){if(valid(d)&&typeof n==='string'&&n.trim())dayNotes[d]=str(n)}}
  let m=raw.meta||{};
- return {schema:1,meta:{title:str(m.title,200)||'Mein Trainingsplan',version:str(m.version,100),source:str(m.source,300),start:entries[0]?.date||'',end:entries.at(-1)?.date||''},entries};
+ return {schema:1,meta:{title:str(m.title,200)||'Mein Trainingsplan',version:str(m.version,100),source:str(m.source,300),start:entries[0]?.date||'',end:entries.at(-1)?.date||''},entries,dayNotes};
 }
-function merge(old,incoming){if(!old)return incoming;let keys=new Map(old.entries.map(x=>[x.date+'\0'+x.title,x]));incoming.entries=incoming.entries.map(x=>{let previous=old.entries.find(o=>o.id===x.id&&o.date===x.date&&o.title===x.title)||keys.get(x.date+'\0'+x.title);return previous?{...x,status:previous.status,notes:previous.notes}:x});return incoming}
+function merge(old,incoming){if(!old)return incoming;let keys=new Map(old.entries.map(x=>[x.date+'\0'+x.title,x]));incoming.entries=incoming.entries.map(x=>{let previous=old.entries.find(o=>o.id===x.id&&o.date===x.date&&o.title===x.title)||keys.get(x.date+'\0'+x.title);return previous?{...x,status:previous.status,notes:previous.notes}:x});incoming.dayNotes={...incoming.dayNotes,...old.dayNotes};return incoming}
 function stats(entries,today){let only=entries.filter(x=>['strength','bike'].includes(x.type));let due=only.filter(x=>x.date<=today);return{total:only.length,done:only.filter(x=>x.status==='done').length,skipped:only.filter(x=>x.status==='skipped').length,due:due.length,dueDone:due.filter(x=>x.status==='done').length}}
 root.TrainingPlanCore={iso,date,valid,shift,startWeek,order,normalize,merge,stats};
 })(typeof globalThis!=='undefined'?globalThis:this);

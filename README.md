@@ -17,3 +17,7 @@ Der Plan, die Erledigungen und Notizen werden pro Browser bzw. installiertem Web
 Planformat: Schema 1; meta mit title, version, source, start, end; entries mit id, date (ISO-Datum), phase, title, type (strength/bike/rest/review), content, goal, planNote, notes, status (planned/done/skipped), review (boolean).
 
 Bei neuen Trainingsplan-Versionen auch die private App-Plan-Datei aktualisieren. Die Web-App selbst benötigt dafür keine neue Veröffentlichung.
+
+## Version 2
+
+Tagesnotizen über die Schaltfläche **Notizen** speichern; sie werden in der Sicherung als dayNotes (Datum → Text) exportiert und bei Planaktualisierungen erhalten. Die Transparenz der Karten ist unter Plan verwalten einstellbar. Die vorhandenen lokal gespeicherten Trainingsdaten bleiben erhalten.

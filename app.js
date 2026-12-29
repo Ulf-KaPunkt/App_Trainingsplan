@@ -1,8 +1,11 @@
 'use strict';
-const C=TrainingPlanCore,$=id=>document.getElementById(id),KEY='ulf.trainingsplan.v1',today=()=>C.iso(new Date()),fmt=(s,o)=>C.date(s).toLocaleDateString('de-DE',o);
+const C=TrainingPlanCore,$=id=>document.getElementById(id),KEY='ulf.trainingsplan.v1',TRANSPARENCY_KEY='ulf.trainingsplan.transparency',today=()=>C.iso(new Date()),fmt=(s,o)=>C.date(s).toLocaleDateString('de-DE',o);
 let plan=null,selected=today(),view='week',editing=null,timer;
 const typeText={strength:'Krafttraining',bike:'Ausdauer',rest:'Regeneration',review:'Überprüfung'};
 const statusText={planned:'Offen',done:'Erledigt',skipped:'Ausgelassen'};
+function applyTransparency(value){const n=Math.min(45,Math.max(10,Number(value)||30));document.documentElement.style.setProperty('--card-opacity',String(1-n/100));$('transparency').value=String(n);$('transparencyValue').textContent=n+' %';return n}
+let transparency=30;try{transparency=Number(localStorage.getItem(TRANSPARENCY_KEY)||30)}catch{}applyTransparency(transparency);
+$('transparency').oninput=e=>{const n=applyTransparency(e.target.value);try{localStorage.setItem(TRANSPARENCY_KEY,String(n))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3500)}
 function persist(next){try{const normalized=C.normalize(next);localStorage.setItem(KEY,JSON.stringify(normalized));plan=normalized;return true}catch(e){alert('Speichern fehlgeschlagen: '+e.message);return false}}
@@ -13,6 +16,7 @@ function render(){const ready=!!plan;$('empty').hidden=ready;$('loaded').hidden=
  $('dayLabel').textContent=(selected===today()?'Heute · ':'')+fmt(selected,{weekday:'long'});
  $('dateHeading').textContent=fmt(selected,{day:'numeric',month:'long',year:'numeric'});$('dateSelect').value=selected;
  const entries=plan.entries.filter(x=>x.date===selected);
+ const note=plan.dayNotes?.[selected]||'';$('dayNotePreview').hidden=!note;$('dayNotePreview').textContent=note;$('notesBtn').textContent=note?'✎ Notizen bearbeiten':'✎ Notizen';
  $('dayEntries').innerHTML=entries.length?entries.map(entryHTML).join(''):'<p class="emptydate">Für dieses Datum ist keine Einheit geplant.</p>';
  const s=C.stats(plan.entries,today()),pct=s.total?Math.round(s.done/s.total*100):0;
  $('percent').textContent=pct+' %';$('bar').style.width=pct+'%';$('counts').textContent=`${s.done} von ${s.total} Trainingseinheiten erledigt · ${s.skipped} ausgelassen`;
@@ -39,9 +43,13 @@ $('resetBtn').onclick=()=>{if(plan&&confirm('Den lokal gespeicherten Plan einsch
 $('todayBtn').onclick=()=>jump(today());$('prevDay').onclick=()=>jump(C.shift(selected,-1));$('nextDay').onclick=()=>jump(C.shift(selected,1));$('dateSelect').onchange=e=>{if(C.valid(e.target.value))jump(e.target.value)};
 $('prevPeriod').onclick=()=>movePeriod(-1);$('nextPeriod').onclick=()=>movePeriod(1);
 function movePeriod(n){if(view==='week')jump(C.shift(selected,n*7));else if(view==='month'){let d=C.date(selected);jump(C.iso(new Date(d.getFullYear(),d.getMonth()+n,1,12)))}}
-$('filter').onchange=renderSchedule;$('addBtn').onclick=()=>edit(null);$('cancelEdit').onclick=()=>$('editDialog').close();
+$('filter').onchange=renderSchedule;$('addBtn').onclick=()=>edit(null);
+let noteDate=null;
+$('notesBtn').onclick=()=>{noteDate=selected;$('notesDate').textContent=fmt(noteDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('dayNote').value=plan.dayNotes?.[noteDate]||'';$('notesDialog').showModal()};
+$('cancelNotes').onclick=()=>$('notesDialog').close();$('clearNote').onclick=()=>{$('dayNote').value='';$('dayNote').focus()};
+$('notesForm').onsubmit=e=>{e.preventDefault();if(!noteDate)return;const dayNotes={...plan.dayNotes},value=$('dayNote').value.trim();if(value)dayNotes[noteDate]=value;else delete dayNotes[noteDate];if(persist({...plan,dayNotes})){$('notesDialog').close();render();toast('Notizen gespeichert')}};$('cancelEdit').onclick=()=>$('editDialog').close();
 $('editForm').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target)),id=editing||((globalThis.crypto?.randomUUID?.())||'entry-'+Date.now());let x={...data,id,review:data.type==='review'};let next={...plan,entries:[...plan.entries.filter(e=>e.id!==id),x]};if(persist(next)){selected=x.date;$('editDialog').close();render();toast('Einheit gespeichert')}};
 $('deleteBtn').onclick=()=>{if(editing&&confirm('Diese Einheit wirklich löschen?')){if(persist({...plan,entries:plan.entries.filter(e=>e.id!==editing)})){$('editDialog').close();render();toast('Einheit gelöscht')}}};
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||!plan)return;if(b.dataset.date){jump(b.dataset.date);if(window.innerWidth<800)$('dateHeading').scrollIntoView({behavior:'smooth',block:'center'})}else if(b.dataset.view){view=b.dataset.view;renderSchedule()}else if(b.dataset.edit){edit(b.dataset.edit)}else if(b.dataset.status){let next={...plan,entries:plan.entries.map(x=>x.id===b.dataset.id?{...x,status:b.dataset.status}:x)};if(persist(next)){render();toast(statusText[b.dataset.status])}}});
 try{const saved=localStorage.getItem(KEY);if(saved)plan=C.normalize(JSON.parse(saved))}catch(e){alert('Der gespeicherte Plan konnte nicht gelesen werden. Bitte importiere eine Sicherung.')}
-render();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(console.warn);
+render();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(console.warn);
