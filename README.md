@@ -1,0 +1,19 @@
+# Trainingsplan-Web-App
+
+Statische, responsive PWA zum Verwalten eines persönlichen Trainingsplans (Tages-, Wochen-, Monats- und Gesamtansicht). Kein Benutzerkonto, Kalender, Push oder Analytics.
+
+## Veröffentlichung
+
+Nur die Dateien in diesem Web-App-Ordner auf GitHub Pages veröffentlichen (Branch main, root). Die persönliche JSON-Plan-Datei **separat und privat** aufbewahren. Sie enthält individuelle Trainingsdaten und Reisezeiträume.
+
+## iPhone / iPad
+
+Die HTTPS-Adresse in Safari öffnen, Teilen → Zum Home-Bildschirm, dann das neue Icon öffnen. Den persönlichen Plan einmal aus Dateien/OneDrive importieren. Nach dem ersten vollständigen Laden kann die App auch offline genutzt werden.
+
+## Plan und Sicherung
+
+Der Plan, die Erledigungen und Notizen werden pro Browser bzw. installiertem Web-App-Kontext lokal gespeichert. Sie synchronisieren sich nicht automatisch. Regelmäßig eine JSON-Sicherung unter Plan verwalten exportieren. Bei Planaktualisierung die neue JSON-Datei importieren, vorhandene Einträge mit gleichem Datum und Titel können ihren Status und die persönlichen Notizen behalten.
+
+Planformat: Schema 1; meta mit title, version, source, start, end; entries mit id, date (ISO-Datum), phase, title, type (strength/bike/rest/review), content, goal, planNote, notes, status (planned/done/skipped), review (boolean).
+
+Bei neuen Trainingsplan-Versionen auch die private App-Plan-Datei aktualisieren. Die Web-App selbst benötigt dafür keine neue Veröffentlichung.
