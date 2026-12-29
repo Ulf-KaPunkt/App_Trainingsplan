@@ -44,3 +44,22 @@ footer{color:#d8e6ed}
 .photo-card a{font-size:12px;display:grid;place-items:center;flex:1;border:1px solid var(--stroke);background:#243741;border-radius:9px;color:var(--text);text-decoration:none;padding:5px}
 .photo-card .photo-time{font-size:11px;color:var(--muted);margin:7px 3px}
 #photoMessage{margin:12px 0 0}
+
+/* V4: movable controls and training breaks. */
+.pause-button{grid-column:1/-1;color:#ffddae;border-color:#ad8555!important}
+#pauseNotice{padding:12px;margin:12px 0;border-radius:11px;background:rgba(64,43,26,.86);border:1px solid #ad8555;color:#ffddae;overflow-wrap:anywhere}
+#pauseNotice p{margin:8px 0;white-space:pre-wrap}
+#pauseNotice button{display:block;margin-top:8px;font-size:13px;min-height:36px}
+.check-task-row{display:flex;align-items:center;gap:8px}
+.check-task-row .check-task{flex:1;min-width:0}
+.check-task small{display:block;font-size:11px;color:#e8c999;margin-top:3px}
+.move-check{flex:none;padding:7px 8px;min-height:38px;font-size:12px;color:#ffdda7}
+.moved-check{display:block;width:100%;text-align:left;background:transparent;border:0;color:#e6c692;font-size:13px;padding:7px 2px}
+.date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field-label,.date-fields label{display:grid;gap:7px;font-size:13px;font-weight:650;margin:12px 0;min-width:0}
+.field-label input,.field-label textarea,.date-fields input{width:100%;min-width:0;font-size:15px}
+.form-error{color:#ffb5a6;font-size:14px}
+.calday.paused{border-color:#ad8555;background:#483522b0}
+.dot.skipped{opacity:.45}
+.dot.control{background:#ffcf77}
+@media(max-width:360px){.date-fields{grid-template-columns:1fr;gap:0}.move-check{padding:5px;font-size:11px}}
